@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+*.db
+*.db-shm
+*.db-wal
+.git/
+.gitignore
+test_app.py
+README.md

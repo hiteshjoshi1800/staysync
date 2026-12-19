@@ -1,0 +1,3 @@
+# Required for Streamlit Community Cloud (streamlit_app.py).
+# Note: app.py and core.py remain zero-dependency (Python 3.8+ standard library only).
+streamlit>=1.50.0

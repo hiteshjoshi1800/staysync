@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StaySync · Journey-to-Stay Live Engine</title>
+<style>
+:root{
+  --bg:#0b0d11;--pn:#13161c;--pn2:#191d25;--ln:#262b35;--ln2:#343b48;
+  --am:#ffb000;--gr:#3ee589;--rd:#ff5a4d;--cy:#45caff;--pu:#b794ff;
+  --tx:#eef0f4;--mu:#949ba8;--dim:#666d7a;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--tx);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif}
+.mono{font-family:"SFMono-Regular",ui-monospace,Consolas,"Courier New",monospace}
+.wrap{max-width:1240px;margin:0 auto;padding:16px 18px 40px}
+
+/* Header */
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:12px;border-bottom:2px solid var(--am)}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:36px;height:36px;border-radius:6px;background:var(--am);color:#0b0d11;display:grid;place-items:center;font-weight:900;font-size:18px;letter-spacing:-1px}
+h1{margin:0;font-size:20px;letter-spacing:.18em;color:var(--am);font-family:ui-monospace,Consolas,monospace}
+.sub{font-size:12px;color:var(--mu)}
+.live-pill{display:inline-flex;align-items:center;gap:7px;padding:5px 10px;border:1px solid #1f4d35;background:#0e1f16;color:var(--gr);border-radius:99px;font-size:11px;font-weight:600;letter-spacing:.08em}
+.live-pill.off{border-color:#5a2420;background:#201110;color:var(--rd)}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor;animation:pulse 1.8s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+/* Tabs */
+nav.tabs{display:flex;gap:6px;margin-top:14px;flex-wrap:wrap}
+.tab{background:var(--pn);border:1px solid var(--ln);color:var(--mu);padding:8px 14px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;transition:.15s}
+.tab:hover{border-color:var(--ln2);color:var(--tx)}
+.tab.active{background:rgba(255,176,0,.12);border-color:var(--am);color:var(--am)}
+.view{display:none;margin-top:14px}
+.view.active{display:block}
+
+/* Panels & Grid */
+.panel{background:var(--pn);border:1px solid var(--ln);border-radius:8px;padding:15px;margin-bottom:14px}
+.lab{font-size:11px;letter-spacing:.16em;color:var(--mu);text-transform:uppercase;font-weight:700;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+@media(max-width:860px){.grid2,.grid3{grid-template-columns:1fr}}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.flex{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+/* Split-flap */
+.board-top{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;flex-wrap:wrap}
+.flaps{display:flex;gap:4px;flex-wrap:wrap}
+.f{width:31px;height:46px;background:#050608;border:1px solid #303540;border-radius:4px;color:var(--am);font:700 28px/1 ui-monospace,Consolas,monospace;display:grid;place-items:center;position:relative;overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+.f:after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:#1c2028}
+.f.red{color:var(--rd);border-color:#5b2320}
+.f.green{color:var(--gr);border-color:#1f4d35}
+.f.sp{width:12px;border:0;background:none;box-shadow:none}
+.f.go{animation:flip .38s ease}
+@keyframes flip{0%{transform:rotateX(85deg);opacity:.2}100%{transform:none;opacity:1}}
+
+/* Journey Track */
+.track{position:relative;height:94px;margin:14px 0 8px;background:#0e1015;border:1px solid var(--ln);border-radius:6px;padding:0 16px}
+.rail{position:absolute;left:32px;right:84px;top:58px;border-top:3px dashed var(--ln2)}
+.rail.bad{border-color:rgba(255,90,77,.5)}
+.mover{position:absolute;top:16px;font-size:26px;transition:left .8s cubic-bezier(.4,0,.2,1);white-space:nowrap;text-align:center}
+.mover small{display:block;font-size:11px;color:var(--am);font-family:ui-monospace,Consolas,monospace;font-weight:700}
+.dest{position:absolute;right:18px;top:16px;text-align:center;font-size:26px}
+.dest small{display:block;font-size:11px;color:var(--gr);font-family:ui-monospace,Consolas,monospace;font-weight:700}
+.route-labels{display:flex;justify-content:space-between;font-size:12px;color:var(--mu);margin-top:4px}
+
+/* Badges & Buttons */
+.badge{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--ln);background:var(--pn2);color:var(--tx)}
+.badge.ok{border-color:#1f4d35;background:#0d2116;color:var(--gr)}
+.badge.warn{border-color:#634808;background:#221906;color:var(--am)}
+.badge.high,.badge.critical{border-color:#63221d;background:#25100e;color:var(--rd)}
+.badge.info{border-color:#1a475c;background:#0c1e27;color:var(--cy)}
+
+button,.btn{background:var(--pn2);color:var(--tx);border:1px solid var(--ln2);padding:6px 11px;border-radius:5px;font:600 12px/1.2 inherit;cursor:pointer;transition:.15s}
+button:hover{border-color:var(--am);color:var(--am)}
+button.primary{background:var(--am);color:#0b0d11;border-color:var(--am)}
+button.primary:hover{background:#ffc233;color:#0b0d11}
+button.danger{border-color:#63221d;color:#ff8980}
+button.danger:hover{border-color:var(--rd);color:var(--rd);background:#25100e}
+button.ok{border-color:#1f4d35;color:var(--gr)}
+button.ok:hover{background:#0e2418}
+button.sm{padding:4px 8px;font-size:11px}
+
+input[type=range]{width:100%;accent-color:var(--am);cursor:pointer}
+input[type=text],select{background:#0c0e12;color:var(--tx);border:1px solid var(--ln2);border-radius:5px;padding:6px 9px;font:inherit;font-size:13px}
+
+/* Scenario Chips */
+.scenarios{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.sc-btn{padding:6px 10px;border-radius:5px;font-size:12px}
+
+/* Tickets */
+.ticket{border:1px solid var(--ln);border-left:5px solid var(--gr);background:#0f1217;border-radius:5px;padding:10px 12px;margin-bottom:8px;animation:slideIn .3s ease}
+.ticket.warn{border-left-color:var(--am)}
+.ticket.high,.ticket.critical{border-left-color:var(--rd)}
+.ticket.done{opacity:.78;border-left-color:var(--gr)}
+@keyframes slideIn{from{opacity:0;transform:translateX(8px)}}
+.ticket-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.ticket-k{font:700 11px/1 ui-monospace,Consolas,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--gr)}
+.ticket.warn .ticket-k{color:var(--am)}
+.ticket.high .ticket-k,.ticket.critical .ticket-k{color:var(--rd)}
+.ticket-msg{font-size:13px;color:var(--tx)}
+.ticket-meta{font-size:11px;color:var(--mu);margin-top:6px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+
+/* Replan options */
+.opt{border:1px solid var(--ln);background:#0f1217;border-radius:6px;padding:10px 12px;margin-bottom:9px}
+.opt.win{border-color:var(--gr);background:rgba(62,229,137,.05)}
+.bar{height:6px;background:var(--ln);border-radius:99px;overflow:hidden;margin:7px 0}
+.bar i{display:block;height:100%;background:var(--am);transition:width .35s}
+.opt.win .bar i{background:var(--gr)}
+
+/* KPI Cards */
+.kpi{background:#0f1217;border:1px solid var(--ln);border-radius:6px;padding:11px 12px}
+.kpi span{display:block;font-size:11px;color:var(--mu);text-transform:uppercase;letter-spacing:.08em}
+.kpi b{display:block;font-size:20px;margin-top:4px;color:var(--am);font-family:ui-monospace,Consolas,monospace}
+.kpi b.gr{color:var(--gr)}
+.kpi b.rd{color:var(--rd)}
+.kpi small{display:block;font-size:11px;color:var(--dim);margin-top:2px}
+
+/* Rooms Grid */
+.rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.room-card{border:1px solid var(--ln);background:#0f1217;border-radius:6px;padding:9px;font-size:12px}
+.room-card.held,.room-card.turndown_shifted{border-color:#634808}
+.room-card.ready{border-color:#1f4d35}
+.room-card.resale_queued{border-color:#63221d}
+.room-card.extra_assigned{border-color:#1a475c}
+.room-card.released{opacity:.65;border-style:dashed}
+.room-card select{width:100%;margin-top:6px;font-size:11px;padding:4px 6px}
+
+/* Digital Pass */
+.pass{background:linear-gradient(135deg,#12241a,#0e151f);border:1px solid #26593d;border-radius:8px;padding:14px}
+.pass-code{font:700 22px/1.2 ui-monospace,Consolas,monospace;color:var(--gr);letter-spacing:.1em}
+
+/* Table */
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--ln)}
+th{font-size:11px;color:var(--mu);text-transform:uppercase;letter-spacing:.08em}
+
+/* Event Log */
+.log-box{max-height:260px;overflow:auto;font:12px/1.5 ui-monospace,Consolas,monospace;background:#0a0c10;border:1px solid var(--ln);border-radius:6px;padding:8px 10px}
+.log-line{padding:3px 0;border-bottom:1px solid #181c23}
+.log-line:last-child{border-bottom:0}
+.src-TRAVEL,.src-RAIL_API,.src-FLIGHT_API,.src-GROUP{color:var(--am);font-weight:700}
+.src-HOTEL{color:var(--gr);font-weight:700}
+.src-WEATHER,.src-WEATHER_API,.src-OPEN-METEO{color:var(--cy);font-weight:700}
+.src-SYNC,.src-SYSTEM,.src-SCENARIO,.src-WEBHOOK{color:var(--pu);font-weight:700}
+
+pre.code{background:#0a0c10;border:1px solid var(--ln);border-radius:6px;padding:10px 12px;overflow:auto;font:12px/1.45 ui-monospace,Consolas,monospace;color:#d6e2f0;margin:8px 0}
+.banner{padding:9px 12px;border-radius:6px;margin-bottom:12px;font-size:12.5px;border:1px solid #63221d;background:#24100f;color:#ffb4ae;display:none}
+.banner.show{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.toast{position:fixed;bottom:18px;right:18px;background:#16241d;border:1px solid var(--gr);color:var(--gr);padding:9px 14px;border-radius:6px;font-size:12px;font-weight:600;opacity:0;transform:translateY(8px);transition:.25s;pointer-events:none;z-index:20}
+.toast.show{opacity:1;transform:none}
+.toast.err{background:#291211;border-color:var(--rd);color:#ff9e96}
+.muted{color:var(--mu)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo">SS</div>
+      <div>
+        <h1>STAYSYNC</h1>
+        <div class="sub">Real-time Journey &harr; Hotel Operations Disruption Engine</div>
+      </div>
+    </div>
+    <div class="flex">
+      <span id="weatherChip" class="badge info">WEATHER: CLEAR</span>
+      <span id="livePill" class="live-pill off"><span class="dot"></span><span id="liveText">CONNECTING…</span></span>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="bridge">Command Bridge</button>
+    <button class="tab" data-tab="traveler">Traveler &amp; Group</button>
+    <button class="tab" data-tab="hotel">Hotel Operations</button>
+    <button class="tab" data-tab="integrations">Live API &amp; Event Bus</button>
+  </nav>
+
+  <div id="alertBanner" class="banner" style="margin-top:12px">
+    <span id="alertText"></span>
+    <span id="alertMeta" class="mono" style="font-size:11px"></span>
+  </div>
+
+  <!-- COMMAND BRIDGE -->
+  <section id="view-bridge" class="view active">
+    <div class="panel">
+      <div class="board-top">
+        <div>
+          <div class="lab" style="margin-bottom:6px">Revised Hotel Check-In ETA</div>
+          <div class="flaps" id="flapEta"></div>
+          <div class="sub" style="margin-top:6px" id="etaSub">Scheduled: 22:10</div>
+        </div>
+        <div>
+          <div class="lab" style="margin-bottom:6px">No-Show Risk</div>
+          <div class="flaps" id="flapRisk"></div>
+          <div class="sub" style="margin-top:6px" id="riskSub">Logistic risk score</div>
+        </div>
+        <div>
+          <div class="lab" style="margin-bottom:6px">Journey Status</div>
+          <div class="flex">
+            <span id="statusBadge" class="badge ok">ON TIME</span>
+            <span id="refBadge" class="badge mono">12951 Rajdhani</span>
+          </div>
+          <div class="sub" style="margin-top:6px" id="groupSub">8 guests · 4 rooms</div>
+        </div>
+      </div>
+
+      <div class="track">
+        <div class="rail" id="railLine"></div>
+        <div class="mover" id="mover">🚆<small id="moverLabel">on time</small></div>
+        <div class="dest">🏨<small>HOTEL</small></div>
+      </div>
+      <div class="route-labels">
+        <span id="originLabel">Origin</span>
+        <span id="destLabel">Destination</span>
+      </div>
+
+      <div class="row" style="margin-top:12px">
+        <span class="sub">Simulate live delay: <b id="delayLabel" class="mono" style="color:var(--am)">0 min</b></span>
+        <div class="flex">
+          <span class="sub">Group size:</span>
+          <button class="sm" onclick="changeGroup(-1)">−</button>
+          <b id="groupVal" class="mono" style="color:var(--am);min-width:20px;text-align:center">8</b>
+          <button class="sm" onclick="changeGroup(1)">+</button>
+        </div>
+      </div>
+      <input type="range" id="delaySlider" min="0" max="360" step="5" value="0">
+
+      <div class="scenarios">
+        <button class="sc-btn ok" onclick="scenario('on_time')">On Time (Clear)</button>
+        <button class="sc-btn" onclick="scenario('delayed_train')">Delayed Train +2.5h + Rain</button>
+        <button class="sc-btn danger" onclick="scenario('cancelled_flight')">Cancelled Flight + Fog</button>
+        <button class="sc-btn" onclick="scenario('storm_shrink')">Diverted + Storm (8→4)</button>
+        <button class="sc-btn" onclick="scenario('peak_surge')">Delay +3h · Surge (8→12)</button>
+        <button class="sc-btn" onclick="post('/api/reset',{},'Reset to baseline')">Reset</button>
+      </div>
+    </div>
+
+    <div class="grid4" style="margin-bottom:14px" id="kpiGrid"></div>
+
+    <div class="grid2">
+      <div class="panel">
+        <div class="lab">
+          <span>Traveler Side · Group Replan</span>
+          <span id="voteSummary" class="mono" style="font-size:11px;color:var(--am)"></span>
+        </div>
+        <div id="bridgeAlts"></div>
+      </div>
+      <div class="panel">
+        <div class="lab">
+          <span>Hotel Side · Auto-Dispatched Actions</span>
+          <span id="ticketCount" class="mono" style="font-size:11px;color:var(--gr)"></span>
+        </div>
+        <div id="bridgeTickets"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="lab">
+        <span>Real-Time Event Bus (Bidirectional Sync)</span>
+        <span id="syncStats" class="mono" style="font-size:11px"></span>
+      </div>
+      <div class="log-box" id="bridgeLog"></div>
+    </div>
+  </section>
+
+  <!-- TRAVELER & GROUP -->
+  <section id="view-traveler" class="view">
+    <div class="grid2">
+      <div class="panel">
+        <div class="lab">Journey Leg &amp; Disruption Controls</div>
+        <div class="grid2" style="gap:10px">
+          <div>
+            <label class="sub">Transport Mode</label>
+            <select id="tMode" style="width:100%;margin-top:4px">
+              <option value="train">Train</option>
+              <option value="flight">Flight</option>
+            </select>
+          </div>
+          <div>
+            <label class="sub">Status</label>
+            <select id="tStatus" style="width:100%;margin-top:4px">
+              <option value="on_time">On Time</option>
+              <option value="delayed">Delayed</option>
+              <option value="diverted">Diverted</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-top:10px">
+          <label class="sub">Train / Flight Number</label>
+          <input id="tRef" type="text" style="width:100%;margin-top:4px" placeholder="e.g. AI-865 or 12951 Rajdhani">
+        </div>
+        <div class="grid2" style="gap:10px;margin-top:10px">
+          <div>
+            <label class="sub">Delay (minutes)</label>
+            <input id="tDelay" type="text" style="width:100%;margin-top:4px" value="0">
+          </div>
+          <div>
+            <label class="sub">Weather City</label>
+            <input id="tCity" type="text" style="width:100%;margin-top:4px" value="Jaipur">
+          </div>
+        </div>
+        <div class="flex" style="margin-top:12px">
+          <button class="primary" onclick="applyJourneyForm()">Push Journey Update</button>
+          <button onclick="refreshLiveWeather()">Fetch Live Weather (Open-Meteo)</button>
+        </div>
+        <div class="lab" style="margin-top:16px">Quick Weather Conditions</div>
+        <div class="flex">
+          <button class="sm" onclick="setWeather('clear')">Clear</button>
+          <button class="sm" onclick="setWeather('rain')">Heavy Rain</button>
+          <button class="sm" onclick="setWeather('fog')">Dense Fog</button>
+          <button class="sm danger" onclick="setWeather('storm')">Severe Storm</button>
+        </div>
+        <div id="weatherDetail" class="sub" style="margin-top:10px;padding:8px 10px;background:#0f1217;border:1px solid var(--ln);border-radius:5px"></div>
+      </div>
+
+      <div class="panel">
+        <div class="lab">WhatsApp / SMS Digital Check-In Pass</div>
+        <div class="pass" id="digitalPass"></div>
+        <div class="lab" style="margin-top:16px">Live Hotel Confirmations Sent to Group</div>
+        <div id="travelerConfirmations"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="lab">Group Consensus Voting (Auto-Updates Hotel When Majority Reached)</div>
+      <div class="flex" style="margin-bottom:10px">
+        <span class="sub">Vote as:</span>
+        <input id="voterName" type="text" value="Aarav" style="width:140px">
+        <button onclick="post('/api/simulate',{},'Majority vote simulated & synced')">Simulate Majority Vote</button>
+      </div>
+      <div id="travelerAlts"></div>
+    </div>
+  </section>
+
+  <!-- HOTEL OPERATIONS -->
+  <section id="view-hotel" class="view">
+    <div class="panel">
+      <div class="lab">
+        <span>Room Allocation Board (Click Status to Override Live)</span>
+        <span id="roomSummary" class="mono" style="font-size:11px;color:var(--cy)"></span>
+      </div>
+      <div class="rooms" id="roomsGrid"></div>
+    </div>
+
+    <div class="grid2">
+      <div class="panel">
+        <div class="lab">Actionable Department Tickets (Acknowledge &rarr; Syncs to Traveler)</div>
+        <div id="hotelTickets"></div>
+      </div>
+
+      <div>
+        <div class="panel">
+          <div class="lab">Kitchen &amp; Food Service Sync</div>
+          <div id="kitchenBox"></div>
+        </div>
+        <div class="panel">
+          <div class="lab">Staffing &amp; Roster Adjustments</div>
+          <div id="staffBox"></div>
+        </div>
+        <div class="panel">
+          <div class="lab">Inventory &amp; Amenity Allocation</div>
+          <div id="inventoryBox"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="lab">Housekeeping Turn-Down &amp; AC Pre-Cool Schedule</div>
+      <table id="hkTable">
+        <thead><tr><th>Room</th><th>Assigned Staff</th><th>Task</th><th>Target Time</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- LIVE API & EVENT BUS -->
+  <section id="view-integrations" class="view">
+    <div class="grid2">
+      <div class="panel">
+        <div class="lab">External Provider Webhook (Rail / Flight / Weather / PMS)</div>
+        <p class="sub" style="margin-top:0">Any rail tracker, flight API, weather feed, or cron job can POST directly to <span class="mono" style="color:var(--am)">/api/disruption</span> (or legacy <span class="mono">/api/delay</span>). StaySync updates SQLite state, fires hotel playbooks, and streams via SSE to every connected screen in real time.</p>
+        <pre class="code" id="curlSample"></pre>
+        <div class="flex">
+          <button class="primary sm" onclick="copyCurl()">Copy curl Command</button>
+          <button class="sm" onclick="fireWebhookTest('flight')">Test Flight Cancel Webhook</button>
+          <button class="sm" onclick="fireWebhookTest('rail')">Test Rail Delay Webhook</button>
+        </div>
+        <div id="healthBox" class="sub mono" style="margin-top:12px;padding:10px;background:#0a0c10;border:1px solid var(--ln);border-radius:6px"></div>
+      </div>
+
+      <div class="panel">
+        <div class="lab">API Endpoints Reference</div>
+        <table>
+          <thead><tr><th>Method</th><th>Endpoint</th><th>Purpose</th></tr></thead>
+          <tbody class="mono" style="font-size:11.5px">
+            <tr><td style="color:var(--gr)">GET</td><td>/health</td><td>Liveness probe &amp; SSE metrics</td></tr>
+            <tr><td style="color:var(--gr)">GET</td><td>/api/state</td><td>Full live state snapshot</td></tr>
+            <tr><td style="color:var(--gr)">GET</td><td>/api/events</td><td>Real-time SSE event stream</td></tr>
+            <tr><td style="color:var(--am)">POST</td><td>/api/disruption</td><td>Multi-signal disruption webhook</td></tr>
+            <tr><td style="color:var(--am)">POST</td><td>/api/delay</td><td>Set delay minutes / status / mode</td></tr>
+            <tr><td style="color:var(--am)">POST</td><td>/api/group</td><td>Change group size</td></tr>
+            <tr><td style="color:var(--am)">POST</td><td>/api/weather</td><td>Preset or live Open-Meteo weather</td></tr>
+            <tr><td style="color:var(--am)">POST</td><td>/api/vote</td><td>Cast group replan vote</td></tr>
+            <tr><td style="color:var(--am)">POST</td><td>/api/ticket/ack</td><td>Hotel confirms ticket action</td></tr>
+            <tr><td style="color:var(--am)">POST</td><td>/api/room/update</td><td>Override room allocation status</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="lab">Full Chronological Event Bus Log</div>
+      <div class="log-box" style="max-height:360px" id="fullLog"></div>
+    </div>
+  </section>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let cur = null;
+const lastFlaps = {};
+let es = null;
+let pollTimer = null;
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function toast(msg, isErr = false) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.className = 'toast show' + (isErr ? ' err' : '');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+// View Routing
+function switchTab(name, push = false) {
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
+  if (push) {
+    const map = {bridge:'/', traveler:'/traveler', hotel:'/hotel', integrations:'/integrations'};
+    history.replaceState(null, '', map[name] || '/');
+  }
+}
+document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab, true)));
+const initialPath = location.pathname;
+if (initialPath === '/traveler') switchTab('traveler');
+else if (initialPath === '/hotel') switchTab('hotel');
+else if (initialPath === '/integrations') switchTab('integrations');
+
+// API helper
+async function post(url, body, okMsg) {
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(body || {})
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      toast(data.error || 'Request failed', true);
+      return null;
+    }
+    render(data);
+    if (okMsg) toast(okMsg);
+    return data;
+  } catch (e) {
+    toast('Connection error: ' + e.message, true);
+    return null;
+  }
+}
+
+function scenario(id) { post('/api/scenario', {id}, 'Scenario fired & synced'); }
+function changeGroup(delta) {
+  if (!cur) return;
+  post('/api/group', {size: Math.max(1, Math.min(16, cur.size + delta))}, 'Group size updated');
+}
+function setWeather(cond) { post('/api/weather', {condition: cond}, 'Weather updated: ' + cond); }
+function refreshLiveWeather() {
+  const city = $('tCity').value.trim() || 'Jaipur';
+  post('/api/weather', {refresh: true, city}, 'Fetched live weather for ' + city);
+}
+function applyJourneyForm() {
+  post('/api/disruption', {
+    mode: $('tMode').value,
+    status: $('tStatus').value,
+    ref: $('tRef').value.trim(),
+    minutes: Math.max(0, parseInt($('tDelay').value || '0', 10) || 0),
+    city: $('tCity').value.trim() || 'Jaipur',
+    source: $('tMode').value === 'flight' ? 'FLIGHT_API' : 'RAIL_API',
+  }, 'Journey update synced to hotel');
+}
+function vote(id) {
+  const voter = ($('voterName') && $('voterName').value.trim()) || 'Guest';
+  post('/api/vote', {id, voter}, 'Vote recorded for ' + voter);
+}
+function ackTicket(id, status) {
+  post('/api/ticket/ack', {id, status, by: 'Ops Desk'}, 'Ticket ' + id + ' → ' + status);
+}
+function updateRoom(room, status) {
+  post('/api/room/update', {room, status}, 'Room ' + room + ' → ' + status.replace('_', ' '));
+}
+function fireWebhookTest(kind) {
+  if (kind === 'flight') {
+    post('/api/disruption', {
+      mode: 'flight', ref: 'AI-865', status: 'cancelled', minutes: 480, weather: 'fog',
+      note: 'External Flight API webhook: AI-865 cancelled due to fog.', source: 'FLIGHT_API'
+    }, 'Simulated Flight API webhook');
+  } else {
+    post('/api/disruption', {
+      mode: 'train', ref: '12951 Rajdhani', status: 'delayed', minutes: 135, weather: 'rain',
+      note: 'External Rail API webhook: +2h 15m delay near Kota.', source: 'RAIL_API'
+    }, 'Simulated Rail API webhook');
+  }
+}
+function copyCurl() {
+  navigator.clipboard?.writeText($('curlSample').textContent).then(() => toast('curl command copied'));
+}
+
+$('delaySlider').addEventListener('input', e => { $('delayLabel').textContent = e.target.value + ' min'; });
+$('delaySlider').addEventListener('change', e => post('/api/delay', {minutes: +e.target.value}, 'Delay updated'));
+
+function renderFlaps(id, text, tone = '') {
+  const el = $(id);
+  const key = text + '|' + tone;
+  if (lastFlaps[id] === key) return;
+  lastFlaps[id] = key;
+  el.innerHTML = [...text].map(c => c === ' ' ? '<div class="f sp"></div>' : `<div class="f go ${tone}">${esc(c)}</div>`).join('');
+}
+
+function fmtRs(n) { return 'Rs ' + Number(n || 0).toLocaleString('en-IN'); }
+
+function renderAlts(alts, e, interactive = true) {
+  if (!alts.length) return '<p class="muted" style="margin:6px 0">Journey is on schedule. No group replan required.</p>';
+  const tot = e.total_votes || 0;
+  return alts.map(a => {
+    const pct = tot ? Math.round((a.votes / tot) * 100) : 0;
+    const isWin = e.win === a.id;
+    return `<div class="opt ${isWin ? 'win' : ''}">
+      <div class="row"><b>${esc(a.name)}</b><span class="badge ${isWin ? 'ok' : ''}">${isWin ? 'WINNER' : 'FIT ' + a.fit}</span></div>
+      <div class="sub" style="margin-top:3px">${esc(a.desc)} · <b>${esc(a.cost)}</b></div>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+      <div class="row">
+        <span class="sub mono">${a.votes} vote(s)${a.voters && a.voters.length ? ' · ' + esc(a.voters.join(', ')) : ''}</span>
+        ${interactive ? `<button class="sm" onclick="vote('${esc(a.id)}')">VOTE</button>` : ''}
+      </div>
+    </div>`;
+  }).join('') + `<div class="row" style="margin-top:6px">
+    <button class="sm" onclick="post('/api/simulate',{},'Group consensus reached')">Simulate Majority Vote</button>
+    <span class="sub">${e.win ? 'Consensus pushed to hotel automatically' : `Need ${e.majority_needed} majority votes`}</span>
+  </div>`;
+}
+
+function renderTickets(tickets, allowAck = true) {
+  return tickets.map(t => {
+    const ackLabel = t.ack_status === 'done' ? 'CONFIRMED' : t.ack_status === 'in_progress' ? 'IN PROGRESS' : 'PENDING';
+    const ackClass = t.ack_status === 'done' ? 'ok' : t.ack_status === 'in_progress' ? 'info' : 'warn';
+    return `<div class="ticket ${esc(t.severity)} ${t.ack_status === 'done' ? 'done' : ''}">
+      <div class="ticket-head">
+        <span class="ticket-k">${esc(t.k)} · ${esc(t.t)}</span>
+        <span class="badge ${ackClass}">${ackLabel}</span>
+      </div>
+      <div class="ticket-msg">${esc(t.m)}</div>
+      <div class="ticket-meta">
+        <span>${t.sla_min ? `SLA: ${t.sla_min} min` : 'Continuous sync'}${t.ack_at ? ` · Updated ${esc(t.ack_at)} by ${esc(t.ack_by)}` : ''}</span>
+        ${allowAck && t.k !== 'SYNC' ? `<span class="flex">
+          ${t.ack_status !== 'in_progress' && t.ack_status !== 'done' ? `<button class="sm" onclick="ackTicket('${esc(t.id)}','in_progress')">Start</button>` : ''}
+          ${t.ack_status !== 'done' ? `<button class="sm ok" onclick="ackTicket('${esc(t.id)}','done')">Complete</button>` : ''}
+        </span>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderLogs(logs) {
+  return (logs || []).map(l => `<div class="log-line">
+    <span class="muted">${esc(l.t)}</span>
+    <span class="src-${esc(l.src)}">[${esc(l.src)}]</span>
+    <span>${esc(l.msg)}</span>
+  </div>`).join('');
+}
+
+function render(e) {
+  cur = e;
+  const riskPct = Math.round((e.p || 0) * 100);
+  const etaTone = e.status === 'cancelled' || e.band >= 3 ? 'red' : e.band === 0 ? 'green' : '';
+  const riskTone = riskPct >= 60 ? 'red' : riskPct < 20 ? 'green' : '';
+
+  renderFlaps('flapEta', e.status === 'cancelled' ? 'CANCEL' : (e.eta + (e.nextday ? ' +1' : '')), etaTone);
+  renderFlaps('flapRisk', riskPct + '%', riskTone);
+  $('etaSub').textContent = `Scheduled: ${e.scheduled_eta}${e.weather_buffer ? ` · +${e.weather_buffer}m weather buffer` : ''}`;
+  $('riskSub').textContent = e.status === 'cancelled' ? 'Flight/train cancelled' : `Effective delay: ${e.effective_delay} min`;
+
+  const stMap = {on_time:['ON TIME','ok'], delayed:['DELAYED','warn'], diverted:['DIVERTED','high'], cancelled:['CANCELLED','critical']};
+  const [stLbl, stCls] = stMap[e.status] || ['UNKNOWN','info'];
+  $('statusBadge').textContent = stLbl;
+  $('statusBadge').className = 'badge ' + stCls;
+  $('refBadge').textContent = e.ref;
+  $('groupSub').textContent = `${e.size} guests · ${e.rooms} room(s) needed`;
+
+  const w = e.weather || {};
+  $('weatherChip').textContent = `WEATHER: ${(w.label || 'Clear').toUpperCase()} · ${w.temp_c ?? 24}°C`;
+  $('weatherChip').className = 'badge ' + (w.severity >= 3 ? 'critical' : w.severity >= 1 ? 'warn' : 'info');
+
+  // Alert banner
+  if (e.disrupted) {
+    $('alertBanner').classList.add('show');
+    $('alertText').textContent = e.note || `${e.mode.toUpperCase()} ${e.ref} disrupted (${stLbl}). Hotel operations auto-synchronized.`;
+    $('alertMeta').textContent = `LAST SRC: ${e.last_source} · ${e.updated_at}`;
+  } else {
+    $('alertBanner').classList.remove('show');
+  }
+
+  // Track
+  const mover = $('mover');
+  mover.childNodes[0].textContent = e.mode === 'flight' ? '✈️' : '🚆';
+  const progressLeft = e.status === 'cancelled' ? 8 : Math.max(8, Math.min(80, 80 - (e.delay / 360) * 68));
+  mover.style.left = progressLeft + '%';
+  $('moverLabel').textContent = e.status === 'cancelled' ? 'CANCELLED' : e.delay ? `+${e.delay}m` : 'on time';
+  $('railLine').className = 'rail' + (e.disrupted ? ' bad' : '');
+  $('originLabel').textContent = e.origin;
+  $('destLabel').textContent = e.destination + ' → ' + e.hotel_name;
+
+  // Controls sync
+  $('delaySlider').value = Math.min(360, e.delay);
+  $('delayLabel').textContent = e.delay + ' min';
+  $('groupVal').textContent = e.size;
+  if (document.activeElement !== $('tRef')) $('tRef').value = e.ref;
+  if (document.activeElement !== $('tDelay')) $('tDelay').value = e.delay;
+  if (document.activeElement !== $('tCity')) $('tCity').value = e.city;
+  $('tMode').value = e.mode;
+  $('tStatus').value = e.status;
+
+  // KPIs
+  $('kpiGrid').innerHTML = [
+    ['Replan Time', e.manual ? `${e.manual}m → ${e.ss}m` : '0m (On track)', 'gr', 'Manual calls vs StaySync'],
+    ['Revenue at Risk', fmtRs(e.risk), e.risk > 4000 ? 'rd' : '', `${e.rooms} room(s) × risk`],
+    ['Total Value Protected', fmtRs(e.total_value_protected), 'gr', `Rooms + ${fmtRs(e.food_saved)} food`],
+    ['Rooms Allocated', `${e.rooms} ${e.rooms_delta ? `(${e.rooms_delta > 0 ? '+' : ''}${e.rooms_delta})` : ''}`, '', `Baseline: 4 rooms`],
+    ['Kitchen Covers', e.kitchen.covers, '', e.kitchen.service_mode],
+  ].map(([k, v, cls, sub]) => `<div class="kpi"><span>${k}</span><b class="${cls}">${v}</b><small>${esc(sub)}</small></div>`).join('');
+
+  // Command Bridge columns
+  $('voteSummary').textContent = e.win ? `CONSENSUS: ${e.win_name}` : `${e.total_votes}/${e.majority_needed} VOTES`;
+  $('bridgeAlts').innerHTML = renderAlts(e.alts, e, true);
+  $('ticketCount').textContent = `${e.actions.length} ACTIVE`;
+  $('bridgeTickets').innerHTML = renderTickets(e.actions, true);
+
+  // Event logs
+  $('syncStats').textContent = `${e.subscribers} live screen(s) · SQLite persisted`;
+  const logHtml = renderLogs(e.log);
+  $('bridgeLog').innerHTML = logHtml;
+  $('fullLog').innerHTML = logHtml;
+
+  // Traveler view
+  $('weatherDetail').innerHTML = `<b>${esc(w.city || e.city)}</b> · ${esc(w.label)} · ${w.temp_c}°C · Wind ${w.wind_kmh} km/h · Precip ${w.precip_mm} mm <span class="badge">${esc(w.source || 'sim')}</span><br>${esc(w.advisory)}`;
+  const dp = e.digital_pass || {};
+  $('digitalPass').innerHTML = `
+    <div class="row"><span class="badge ok">DIGITAL CHECK-IN PASS</span><span class="mono sub">${esc(e.booking_ref)}</span></div>
+    <div class="pass-code" style="margin:8px 0">${esc(dp.code)}</div>
+    <div class="sub">Smart Lock PIN: <b class="mono" style="color:var(--tx)">${esc(dp.pin)}</b> · Rooms: <b class="mono" style="color:var(--tx)">${esc((dp.rooms || []).join(', '))}</b></div>
+    <div class="sub" style="margin-top:4px">Valid until: <b>${esc(dp.valid_until)}</b> · WhatsApp Auto-Push: <b>${dp.whatsapp_ready ? 'READY' : 'Standby'}</b></div>`;
+  const acked = e.actions.filter(t => t.k !== 'SYNC');
+  $('travelerConfirmations').innerHTML = acked.map(t => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--ln);font-size:12.5px">
+    <span><b>${esc(t.k)}</b> · ${esc(t.t)}</span>
+    <span class="badge ${t.ack_status === 'done' ? 'ok' : t.ack_status === 'in_progress' ? 'info' : 'warn'}">${t.ack_status === 'done' ? 'Confirmed by Hotel' : t.ack_status === 'in_progress' ? 'Working' : 'Pending'}</span>
+  </div>`).join('') || '<p class="muted">No active disruption alerts.</p>';
+  $('travelerAlts').innerHTML = renderAlts(e.alts, e, true);
+
+  // Hotel view
+  $('roomSummary').textContent = `${e.rooms} assigned · ${e.inventory.rooms_freed} freed · ${e.inventory.rooms_extra} extra`;
+  const rOpts = ['ready','held','turndown_shifted','cleaning','extra_assigned','resale_queued','released','available'];
+  $('roomsGrid').innerHTML = e.rooms_grid.map(r => `<div class="room-card ${esc(r.status)}">
+    <div class="row"><b class="mono">RM ${esc(r.id)}</b><span class="badge">${r.assigned ? 'GRP' : 'FREE'}</span></div>
+    <div class="sub">${esc(r.type)} · ${esc(r.housekeeper)}</div>
+    <select onchange="updateRoom('${esc(r.id)}',this.value)">
+      ${rOpts.map(o => `<option value="${o}" ${r.status === o ? 'selected' : ''}>${o.replace(/_/g,' ').toUpperCase()}</option>`).join('')}
+    </select>
+  </div>`).join('');
+  $('hotelTickets').innerHTML = renderTickets(e.actions, true);
+
+  $('kitchenBox').innerHTML = `<div class="grid2" style="gap:8px;font-size:13px">
+    <div><span class="sub">Mode</span><br><b>${esc(e.kitchen.service_mode)}</b></div>
+    <div><span class="sub">Covers</span><br><b class="mono">${e.kitchen.covers}</b></div>
+    <div><span class="sub">Prep Window</span><br><b class="mono">${esc(e.kitchen.prep_window)}</b></div>
+    <div><span class="sub">Food Waste Saved</span><br><b class="mono" style="color:var(--gr)">${fmtRs(e.kitchen.food_waste_saved_rs)}</b></div>
+  </div>`;
+
+  $('staffBox').innerHTML = `<div class="grid4" style="gap:8px;font-size:12px">
+    <div><span class="sub">Front Desk</span><br><b class="mono">${e.staffing.front_desk}</b></div>
+    <div><span class="sub">Housekeeping</span><br><b class="mono">${e.staffing.housekeeping}</b></div>
+    <div><span class="sub">Kitchen</span><br><b class="mono">${e.staffing.kitchen}</b></div>
+    <div><span class="sub">Overtime</span><br><b class="mono" style="color:var(--am)">+${e.staffing.overtime_hours}h</b></div>
+  </div><div class="sub" style="margin-top:8px">${esc(e.staffing.roster_note)}</div>`;
+
+  $('inventoryBox').innerHTML = `<div class="grid3" style="gap:8px;font-size:12.5px">
+    <div><span class="sub">Linen Packs</span><br><b class="mono">${e.inventory.linen_packs_needed}</b></div>
+    <div><span class="sub">Amenity Kits</span><br><b class="mono">${e.inventory.amenity_kits_needed}</b></div>
+    <div><span class="sub">Umbrellas Staged</span><br><b class="mono">${e.inventory.umbrellas_staged}</b></div>
+    <div><span class="sub">Late Meal Boxes</span><br><b class="mono">${e.inventory.late_meal_boxes}</b></div>
+    <div><span class="sub">Rooms Freed</span><br><b class="mono">${e.inventory.rooms_freed}</b></div>
+    <div><span class="sub">Welcome Kits Saved</span><br><b class="mono">${e.inventory.welcome_kits_saved}</b></div>
+  </div>`;
+
+  $('hkTable').querySelector('tbody').innerHTML = e.housekeeping.map(h => `<tr>
+    <td class="mono"><b>${esc(h.room)}</b></td>
+    <td>${esc(h.staff)}</td>
+    <td>${esc(h.task)}</td>
+    <td class="mono">${esc(h.target_time)}</td>
+  </tr>`).join('');
+
+  // Curl sample
+  const baseUrl = location.origin;
+  $('curlSample').textContent = `curl -X POST ${baseUrl}/api/disruption \\
+  -H "Content-Type: application/json" \\
+  -d '{"mode":"flight","ref":"AI-865","status":"cancelled","weather":"fog","minutes":480,"size":8}'`;
+}
+
+async function loadHealth() {
+  try {
+    const h = await (await fetch('/health')).json();
+    $('healthBox').textContent = `HEALTH: ${h.status.toUpperCase()} · Uptime: ${h.uptime_sec}s · SSE Clients: ${h.subscribers} · Auth Key: ${h.auth_enabled ? 'ENABLED' : 'OPEN (demo)'} · DB: ${h.db_path}`;
+  } catch {}
+}
+
+function setLive(ok, text) {
+  $('livePill').className = 'live-pill' + (ok ? '' : ' off');
+  $('liveText').textContent = text;
+}
+
+function connectSSE() {
+  if (es) es.close();
+  try {
+    es = new EventSource('/api/events');
+    es.addEventListener('state', ev => {
+      setLive(true, 'LIVE · SSE');
+      render(JSON.parse(ev.data));
+    });
+    es.onopen = () => setLive(true, 'LIVE · SSE');
+    es.onerror = () => {
+      setLive(false, 'RECONNECTING…');
+      if (!pollTimer) pollTimer = setInterval(async () => {
+        try { render(await (await fetch('/api/state')).json()); } catch {}
+      }, 4000);
+    };
+  } catch {
+    setLive(false, 'POLLING');
+  }
+}
+
+fetch('/api/state').then(r => r.json()).then(render);
+loadHealth();
+setInterval(loadHealth, 15000);
+connectSSE();
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: staysync
+    runtime: python
+    plan: free
+    buildCommand: ""
+    startCommand: python app.py
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.2
+      - key: DB_PATH
+        value: /tmp/staysync.db
